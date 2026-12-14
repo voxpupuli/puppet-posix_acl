@@ -41,8 +41,9 @@ describe 'posix_acl' do
       let(:manifest) do
         <<-PUPPET2
         include posix_acl::requirements
-        user { 'blub2':
+        user { 'bla':
           ensure => 'present',
+          uid    => '1001',
         }
         posix_acl { '/opt/test2':
           action     => exact,
@@ -51,16 +52,16 @@ describe 'posix_acl' do
             'group::rwx',
             'mask::rwx',
             'other::---',
-            'user:blub2:r-x',
+            'user:bla:r-x',
             'default:user::rwx',
             'default:group::rwx',
             'default:mask::rwx',
             'default:other::---',
-            'default:user:blub2:r-x',
+            'default:user:bla:r-x',
           ],
           provider   => posixacl,
           recursive  => false,
-          require    => User['blub2'],
+          require    => User['bla'],
         }
         # we declare the file resource after posix_acl to verfiy autorequire works
         file { '/opt/test2':
