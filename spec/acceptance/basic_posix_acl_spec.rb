@@ -10,6 +10,7 @@ describe 'posix_acl' do
         include posix_acl::requirements
         user { 'blub':
           ensure => 'present',
+          uid    => '1000',
         }
         posix_acl { '/opt/test':
           action     => exact,
