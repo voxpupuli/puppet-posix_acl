@@ -64,7 +64,7 @@ Puppet::Type.type(:posix_acl).provide(:posixacl, parent: Puppet::Provider) do
       # Strip comments and blank lines
       value << line.gsub('\040', ' ') if line !~ %r{^#} && line != ''
     end
-    value.sort
+    value.sort.uniq
   end
 
   def check_recursive
@@ -97,8 +97,10 @@ Puppet::Type.type(:posix_acl).provide(:posixacl, parent: Puppet::Provider) do
     when :purge
       purge
     when :exact, :set
-      cur_perm = permission
-      new_perm = @resource.value(:permission)
+      # Normalise numeric UID/GID spellings to names before diffing, so that
+      # declaring an identity by name or by number yields the same result.
+      cur_perm = @resource.class.normalize_identity(permission)
+      new_perm = @resource.class.normalize_identity(@resource.value(:permission))
       # For comparison purposes, we want to change X to x as it's only useful
       # for setfacl and isn't stored or noted by getfacl.
       lc_cur_perm = cur_perm.map(&:downcase)

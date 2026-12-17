@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'rspec/mocks'
 acl_type = Puppet::Type.type(:posix_acl)
 
 describe acl_type do
@@ -203,6 +204,47 @@ describe acl_type do
       expect do
         acl_type.new name: '/tmp/foo', permission: ['o::rwx'], ignore_missing: :true
       end.to raise_error(Puppet::ResourceError)
+    end
+  end
+
+  context 'when normalising identities' do
+    let(:passwd) { Struct.new(:name).new('betadots') }
+    let(:group) { Struct.new(:name).new('betadots') }
+
+    it 'resolves numeric user ids to names' do
+      allow(Etc).to receive(:getpwuid).with(1000).and_return(passwd)
+      expect(acl_type.normalize_identity(['user:1000:r-x'])).to eq(['user:betadots:r-x'])
+    end
+
+    it 'resolves numeric group ids to names' do
+      allow(Etc).to receive(:getgrgid).with(1000).and_return(group)
+      expect(acl_type.normalize_identity(['group:1000:r-x'])).to eq(['group:betadots:r-x'])
+    end
+
+    it 'resolves numeric ids inside default entries' do
+      allow(Etc).to receive(:getpwuid).with(1000).and_return(passwd)
+      expect(acl_type.normalize_identity(['default:user:1000:r-x'])).to eq(['default:user:betadots:r-x'])
+    end
+
+    it 'keeps unresolvable numeric ids untouched' do
+      allow(Etc).to receive(:getpwuid).and_raise(ArgumentError)
+      expect(acl_type.normalize_identity(['user:99998:r-x'])).to eq(['user:99998:r-x'])
+    end
+
+    it 'keeps numeric ids that overflow untouched' do
+      allow(Etc).to receive(:getpwuid).and_raise(RangeError)
+      expect(acl_type.normalize_identity(['user:99999999999999999999:r-x'])).to eq(['user:99999999999999999999:r-x'])
+    end
+
+    it 'does not touch entries without a named identity' do
+      allow(Etc).to receive(:getpwuid).and_return(passwd)
+      entries = ['user::rwx', 'group::rwx', 'mask::rwx', 'other::---']
+      expect(acl_type.normalize_identity(entries)).to eq(entries)
+    end
+
+    it 'does not touch names' do
+      entries = ['user:betadots:r-x', 'group:users:r--']
+      expect(acl_type.normalize_identity(entries)).to eq(entries)
     end
   end
 

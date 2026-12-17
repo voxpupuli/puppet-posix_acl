@@ -8,8 +8,13 @@ describe 'updating posix_acls' do
       let(:manifest) do
         <<-PUPPET
         include posix_acl::requirements
-        user { ['blub', 'blub2']:
+        user { 'blub':
           ensure => 'present',
+          uid    => '1000',
+        }
+        user { 'bla':
+          ensure => 'present',
+          uid    => '1001',
         }
         posix_acl { '/opt/test3':
           action     => exact,
@@ -41,8 +46,13 @@ describe 'updating posix_acls' do
       let(:manifest) do
         <<-PUPPET
         include posix_acl::requirements
-        user { ['blub', 'blub2']:
+        user { 'blub':
           ensure => 'present',
+          uid    => '1000',
+        }
+        user { 'bla':
+          ensure => 'present',
+          uid    => '1001',
         }
         posix_acl { '/opt/test3':
           action     => set,
@@ -51,11 +61,11 @@ describe 'updating posix_acls' do
             'group::rwx',
             'mask::rwx',
             'other::---',
-            'user:blub2:r-x',
+            'user:bla:r-x',
           ],
           provider   => posixacl,
           recursive  => false,
-          require => User['blub2'],
+          require => User['bla'],
         }
         # we declare the file resource after posix_acl to verfiy autorequire works
         file { '/opt/test3':
@@ -74,8 +84,13 @@ describe 'updating posix_acls' do
       let(:manifest) do
         <<-PUPPET
         include posix_acl::requirements
-        user { ['blub', 'blub2']:
+        user { 'blub':
           ensure => 'present',
+          uid    => '1000',
+        }
+        user { 'bla':
+          ensure => 'present',
+          uid    => '1001',
         }
         posix_acl { '/opt/test3':
           action     => exact,
@@ -84,11 +99,11 @@ describe 'updating posix_acls' do
             'group::rwx',
             'mask::rwx',
             'other::---',
-            'user:blub2:r-x',
+            'user:bla:r-x',
           ],
           provider   => posixacl,
           recursive  => false,
-          require => User['blub2'],
+          require => User['bla'],
         }
         # we declare the file resource after posix_acl to verfiy autorequire works
         file { '/opt/test3':

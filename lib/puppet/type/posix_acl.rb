@@ -2,6 +2,7 @@
 
 require 'set'
 require 'pathname'
+require 'etc'
 require 'English'
 # rubocop:disable Naming/MethodParameterName
 Puppet::Type.newtype(:posix_acl) do
@@ -76,6 +77,40 @@ Puppet::Type.newtype(:posix_acl) do
 
     newvalues(:lazy, :deep)
     defaultto :lazy
+  end
+
+  # Normalise the identity (who) field of user/group ACL entries that are
+  # spelled as a numeric UID/GID to the corresponding name, provided that
+  # name can be resolved on the local machine. This makes the comparison
+  # between the declared permissions (which may name a user by name or by
+  # number) and the entries reported by getfacl (names where resolvable,
+  # numbers otherwise) stable, so that e.g. action => exact stays idempotent
+  # regardless of how an identity was spelled. Entries whose identity cannot
+  # be resolved are returned unchanged.
+  #
+  # Note: this must not be called from munge, which runs at catalog compile
+  # time on the master; identity resolution only makes sense on the agent,
+  # where the target machine's user/group database is consulted.
+  def self.normalize_identity(entries)
+    entries.map do |entry|
+      match = %r{\A(?<default>default:)?(?<type>user|group):(?<id>\d+):(?<perms>.*)\z}.match(entry)
+      next entry unless match
+
+      name = begin
+        id = Integer(match[:id])
+        if match[:type] == 'user'
+          Etc.getpwuid(id).name
+        else
+          Etc.getgrgid(id).name
+        end
+      rescue ArgumentError, RangeError
+        nil
+      end
+      next entry unless name
+
+      prefix = match[:default] ? 'default:' : ''
+      "#{prefix}#{match[:type]}:#{name}:#{match[:perms]}"
+    end
   end
 
   # Credits to @itdoesntwork
@@ -164,16 +199,16 @@ Puppet::Type.newtype(:posix_acl) do
       # Puppet.debug "permission.unset_insync"
       test_should = []
       @should.each { |x| test_should << x.downcase }
-      cp = strip_perms(cur_perm)
-      sp = strip_perms(test_should)
+      cp = strip_perms(resource.class.normalize_identity(cur_perm))
+      sp = strip_perms(resource.class.normalize_identity(test_should))
       (sp - cp).sort == sp
     end
 
     # Make sure we are not misinterpreting recursive permission notation (e.g. rwX) when
     # comparing current to new perms.
     def set_insync(cur_perm) # rubocop:disable Naming/AccessorMethodName
-      lc_cur_perm = cur_perm.map(&:downcase).uniq.sort
-      should = @should.map(&:downcase).uniq.sort
+      lc_cur_perm = resource.class.normalize_identity(cur_perm).map(&:downcase).uniq.sort
+      should = resource.class.normalize_identity(@should).map(&:downcase).uniq.sort
       (lc_cur_perm.sort == should) || (provider.check_set && (should - lc_cur_perm).empty?)
     end
 
