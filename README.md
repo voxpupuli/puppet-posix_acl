@@ -21,7 +21,11 @@
   * [Using action => unset](#using-action-=>-unset)
   * [Using action => purge](#using-action-=>-purge)
   * [Using ignore_missing](#using-ignore_missing)
+  * [Specifying identities by name or by ID](#specifying-identities-by-name-or-by-id)
 7. [Limitations](#limitations)
+  * [Conflicts with "file" resource type](#conflicts-with-file-resource-type)
+  * [Mask check](#mask-check)
+  * [Names that cannot be resolved on the target](#names-that-cannot-be-resolved-on-the-target)
 8. [Transfer Notice](#transfer-notice)
 9. [Contributions](#contributions)
 
@@ -233,6 +237,30 @@ The `ignore_missing` parameter allows to set the behavior in case the specified 
 * `notify`: If the path is missing, no action is taken, but a notice is shown in the agent output.
 * `quiet`: If the path is missing, the ACL is silently ignored.
 
+### Specifying identities by name or by ID
+The identity field of `user:` and `group:` permission entries can be given
+either as a name or as a numeric UID/GID:
+
+```puppet
+posix_acl { '/srv/share':
+  ensure     => present,
+  action     => exact,
+  permission => [
+    'user::rwx',
+    'user:webuser:rwx',
+    'user:1001:r-x',
+    'group::r-x',
+  ],
+}
+```
+
+Identities are compared by name: when an entry is declared with a numeric
+UID/GID, it is resolved to the corresponding name using the user and group
+database of the machine the catalog is applied to, so that `action => exact`
+stays idempotent no matter whether an identity is spelled by name or by
+number. Numeric identities that cannot be resolved on the target machine are
+kept as-is (and shown numerically by `getfacl`).
+
 ## Limitations
 ### Conflicts with "file" resource type:
 If the path being modified is managed via the `File` resource type, the path's mode bits must match the value specified in the `permission` property of the ACL.
@@ -264,6 +292,13 @@ user:apache:rwx                 #effective:r--
 group:root:r-x                  #effective:r--
 group:admin:rwx                 #effective:r--
 ```
+
+### Names that cannot be resolved on the target
+`setfacl` rejects an ACL entry that names a user or group which does not
+exist in the target machine's user/group database. If you declare an identity
+by name and that name exists nowhere on the machine, applying the catalog
+fails. In that case either declare the identity by its numeric UID/GID, or
+create the user/group in the same catalog run.
 
 ## Transfer Notice
 
