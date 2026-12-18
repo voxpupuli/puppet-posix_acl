@@ -12,10 +12,6 @@ describe 'posix_acl' do
           ensure => 'present',
           uid => '1000',
         }
-        user { 'bla':
-          ensure => 'present',
-          uid => '1001',
-        }
         posix_acl { '/opt/test':
           action     => exact,
           permission => [
